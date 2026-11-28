@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staffel-Startplaner</title>
+<style>
+:root{
+  --bg:#F4EEEA; --card:#FFFDFB; --line:#E8DDD5; --ink:#1B2232; --muted:#5A6476; --accent:#A23E28;
+  --ok-bg:#E4F4EA; --ok-line:#9FD3B2; --ok-ink:#1D6B35;
+  --warn-bg:#FFF4CF; --warn-line:#E8CF6F; --warn-ink:#7A5A00;
+  --bad-bg:#FBE1E1; --bad-line:#E9A3A3; --bad-ink:#9B1C1C;
+  --track:#C0533A; --field:#DCEBC9;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:radial-gradient(1200px 500px at 50% -100px,#FBF6F2 0%,var(--bg) 60%) fixed,var(--bg);
+  color:var(--ink);
+  font-family:Inter,"SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:860px;margin:0 auto;padding:28px 16px 60px}
+.kicker{color:var(--accent);font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:14px;margin:6px 0 10px}
+h1{font-size:clamp(34px,8vw,50px);letter-spacing:-.045em;line-height:1.05;margin:0 0 14px;font-weight:700}
+.lead{color:var(--muted);font-size:clamp(17px,4.2vw,20px);line-height:1.55;margin:0 0 26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:26px 24px;margin:0 0 26px;box-shadow:0 10px 30px -18px rgba(80,50,30,.25)}
+.card h2{font-size:clamp(22px,5vw,26px);font-weight:500;letter-spacing:-.02em;margin:0 0 10px}
+.card .sub{color:var(--muted);font-size:clamp(15px,3.8vw,18px);line-height:1.5;margin:0 0 20px}
+
+.total{border-radius:26px;padding:26px 30px;margin:0 0 26px;border:1.5px solid var(--ok-line);background:var(--ok-bg);transition:background .2s,border-color .2s}
+.total .lbl{color:var(--muted);font-size:clamp(17px,4.2vw,20px)}
+.total .val{font-size:clamp(40px,10vw,54px);font-weight:800;letter-spacing:-.02em;margin:10px 0 6px}
+.total .st{font-weight:700;font-size:clamp(16px,4vw,19px);color:var(--ok-ink)}
+.total.under{background:var(--warn-bg);border-color:var(--warn-line)} .total.under .st{color:var(--warn-ink)}
+.total.over{background:var(--bad-bg);border-color:var(--bad-line)} .total.over .st{color:var(--bad-ink)}
+
+.btn{display:block;width:100%;border:0;border-radius:16px;background:#141B2B;color:#fff;font:inherit;font-weight:700;font-size:clamp(17px,4.2vw,20px);padding:20px;cursor:pointer;margin:0 0 22px}
+.btn:active{transform:translateY(1px)}
+.btn.small{display:inline-block;width:auto;font-size:15px;padding:11px 16px;border-radius:12px;margin:0}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:#fff;color:var(--bad-ink);border:1px solid var(--bad-line)}
+
+.settings{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:560px){.settings{grid-template-columns:1fr 1fr}.settings .f:last-child{grid-column:1/-1}}
+label.f span{display:block;color:var(--muted);font-size:15px;margin:0 0 6px}
+input{font:inherit;color:var(--ink)}
+.in{width:100%;border:1.5px solid #CFC7C1;border-radius:14px;padding:14px 16px;font-size:18px;font-weight:600;background:#fff;outline:none}
+.in:focus{border-color:#141B2B;box-shadow:0 0 0 3px rgba(20,27,43,.08)}
+.in.bad{border-color:#D94848;background:#FFF5F5}
+.unit{display:flex;align-items:center;gap:10px}
+.unit .in{width:120px;flex:0 0 120px;text-align:right}
+.unit input[type=range]{flex:1 1 auto;min-width:80px;height:34px;margin:0 0 0 6px;cursor:pointer}
+.unit em{font-style:normal;color:var(--muted);font-size:20px}
+
+.runner{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;border:1px solid var(--line);border-radius:22px;padding:14px 18px 18px 6px;margin:0 0 14px;background:#fff}
+.badge{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:22px;justify-self:center}
+.runner .fields label{display:block;color:var(--muted);font-size:15px;margin:10px 0 6px}
+.runner .fields label:first-child{margin-top:4px}
+
+.trackcard{padding:20px 14px 14px}
+.sl-handle{cursor:grab;touch-action:none}
+#track.dragging,#track.dragging .sl-handle{cursor:grabbing}
+.slctl{margin:8px 10px 6px}
+.slctl>label{display:block;color:var(--muted);font-size:15px;margin:0 0 6px}
+.slctl .tip{color:var(--muted);font-size:13px;margin:8px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--muted);font-size:14px;margin:0 10px 6px}
+.legend i{display:inline-block;vertical-align:-2px;margin-right:7px}
+.legend .sl{width:10px;height:18px;border:2.5px solid var(--accent);border-radius:2px}
+.legend .dot{width:14px;height:14px;border-radius:50%;border:3px solid #0B5D8A;background:#fff}
+svg{display:block;width:100%;height:auto}
+
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th{color:var(--muted);font-size:13px;letter-spacing:.06em;text-transform:uppercase;text-align:left;font-weight:700;padding:16px 12px 18px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:22px 10px;border-bottom:1px solid var(--line);font-size:clamp(17px,4.2vw,20px);white-space:nowrap}
+td.num,th.num{text-align:left}
+td.name{font-weight:700}
+td .dot{display:inline-block;width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px #CFC7C1;vertical-align:-3px;margin-right:12px}
+td .nm{font-weight:600}
+
+.saves .row{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.saves .row .in{flex:1 1 220px;font-weight:500}
+.savelist{list-style:none;margin:0;padding:0}
+.savelist li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:0 0 10px;background:#fff;flex-wrap:wrap}
+.savelist li b{flex:1 1 160px;font-weight:600}
+.savelist li small{color:var(--muted);display:block;font-weight:400}
+.empty{color:var(--muted);font-size:15px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.hint{color:var(--bad-ink);font-weight:600;font-size:15px;margin:-6px 0 18px}
+.hint:empty{display:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);background:#141B2B;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.foot{color:var(--muted);font-size:13px;text-align:center;margin-top:10px}
+
+@media (max-width:480px){.runner{grid-template-columns:70px minmax(0,1fr);padding-right:14px}.badge{width:52px;height:52px;font-size:18px}.unit .in{width:96px;flex-basis:96px}}
+.unit{min-width:0}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  body{background:#fff}
+  .wrap{max-width:none;padding:0}
+  .noprint{display:none!important}
+  .card,.total{box-shadow:none;break-inside:avoid;margin-bottom:12px;padding:14px 16px;border-radius:14px}
+  .lead{display:none}
+  h1{font-size:30px;margin-bottom:4px}
+  .kicker{font-size:11px;margin:0 0 4px}
+  .total{padding:10px 16px}.total .val{font-size:28px;margin:2px 0}.total .lbl,.total .st{font-size:14px}
+  .total,.total *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  svg,td .dot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .trackcard svg{max-height:95mm}
+  table{min-width:0}
+  th{padding:6px 8px;font-size:10px} td{padding:7px 8px;font-size:13px}
+  .card h2{font-size:17px;margin-bottom:4px}.card .sub{font-size:12px;margin-bottom:6px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="card trackcard">
+    <div class="legend"><span><i class="sl"></i>Start-/Ziellinie (verschiebbar)</span><span><i class="dot"></i>Startpunkt mit Läufernummer</span></div>
+    <svg id="track" viewBox="0 60 900 500" role="img" aria-label="Startpunkte auf der Bahn"></svg>
+    <div class="slctl noprint">
+      <label for="startAt">Start-/Ziellinie bei</label>
+      <div class="unit"><input class="in" id="startAt" type="number" inputmode="decimal" step="any" min="0"><em>m</em><input type="range" id="startRange" min="0" max="400" step="1" style="accent-color:#A23E28" aria-label="Position der Start-/Ziellinie"></div>
+      <p class="tip">Tipp: Den dunklen Griff an der Linie in der Grafik einfach entlang der Bahn ziehen. 0 m = Beginn der unteren Geraden.</p>
+    </div>
+  </section>
+  <div class="kicker" id="kicker">400-m-Bahn · 9 Läufer · 1.500 m</div>
+  <h1>Staffel-Startplaner</h1>
+  <p class="lead">Namen und Teilstrecken eintragen – die eingekreisten Läufernummern zeigen sofort und eindeutig auf ihren Startpunkt.</p>
+
+  <div class="total" id="total">
+    <div class="lbl">Gesamtstrecke</div>
+    <div class="val" id="totalVal">1.500 m</div>
+    <div class="st" id="totalSt">Ziel erreicht</div>
+  </div>
+
+  <section class="card noprint">
+    <h2>Einstellungen</h2>
+    <p class="sub">Bahnlänge, Anzahl der Läufer und Zielstrecke frei einstellen.</p>
+    <div class="settings">
+      <label class="f"><span>Bahnlänge (m)</span><input class="in" id="trackLen" type="number" inputmode="decimal" min="1" step="any"></label>
+      <label class="f"><span>Anzahl Läufer</span><input class="in" id="count" type="number" inputmode="numeric" min="1" max="30" step="1"></label>
+      <label class="f"><span>Zielstrecke (m)</span><input class="in" id="target" type="number" inputmode="decimal" min="0" step="any"></label>
+    </div>
+  </section>
+
+  <section class="card noprint">
+    <h2>Namen und Teilstrecken eingeben</h2>
+    <p class="sub">Der Start von L1 ist immer die Start-/Ziellinie.</p>
+    <button class="btn" id="printBtn" type="button">Druckansicht öffnen</button>
+    <div class="hint" id="hint"></div>
+    <div id="runners"></div>
+  </section>
+
+
+  <section class="card">
+    <h2>Ableseliste</h2>
+    <p class="sub" id="tableSub">„Bahnposition“ ist die Markierung innerhalb der aktuellen 400-m-Runde.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Läufer</th><th class="num">Teilstrecke</th><th class="num">Start nach</th><th class="num">Runde</th><th class="num">Bahnposition</th><th class="num">Übergabe bei</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card saves noprint">
+    <h2>Aufstellungen speichern</h2>
+    <p class="sub">Deine Eingaben werden automatisch in diesem Browser gemerkt. Zusätzlich kannst du Aufstellungen unter einem Namen sichern oder als Datei exportieren.</p>
+    <div class="row">
+      <input class="in" id="saveName" type="text" placeholder="z. B. Stadtlauf 2026">
+      <button class="btn small" id="saveBtn" type="button">Speichern</button>
+    </div>
+    <ul class="savelist" id="saveList"></ul>
+    <div class="toolbar">
+      <button class="btn small ghost" id="exportBtn" type="button">Als Datei exportieren</button>
+      <button class="btn small ghost" id="importBtn" type="button">Datei importieren</button>
+      <button class="btn small danger" id="resetBtn" type="button">Auf Beispiel zurücksetzen</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+  <p class="foot noprint">Läuft komplett offline – einfach diese Datei im Browser öffnen.</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var COLORS=["#0B5D8A","#C2570C","#0F7B5C","#8B3FE6","#C8102E","#13786F","#A61FB5","#4F7D14","#D1500A",
+  "#1F4E9C","#B8860B","#2E8B57","#6A3D9A","#E0457B","#00838F","#8D6E63","#5C6BC0","#AD1457","#558B2F","#37474F",
+  "#0277BD","#EF6C00","#00897B","#7E57C2","#D32F2F","#00695C","#8E24AA","#689F38","#F4511E","#455A64"];
+var MAX=30, KEY="staffel-startplaner:aktuell", SAVES="staffel-startplaner:aufstellungen";
+var DEFAULT={trackLen:400,target:1500,startAt:0,runners:[50,150,200,150,200,150,200,200,200].map(function(d,i){return {name:"Läufer "+(i+1),distance:d};})};
+var state=load(KEY)||clone(DEFAULT);
+var $=function(id){return document.getElementById(id);};
+
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function load(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):null;}catch(e){return null;}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function fmt(n){return Number(n).toLocaleString("de-DE",{maximumFractionDigits:2});}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function toast(t){var el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(function(){el.classList.remove("show");},1800);}
+function sliderMax(v){return 500;}
+function num(v){if(v===""||v===null||v===undefined)return NaN;return Number(String(v).replace(",","."));}
+
+/* ---------- Berechnung (ungerundet) ---------- */
+function calculate(){
+  var L=num(state.trackLen); if(!(L>0)) L=400;
+  var cum=0, invalid=[];
+  var rows=state.runners.map(function(r,i){
+    var d=num(r.distance), ok=isFinite(d)&&d>=0;
+    if(!ok){invalid.push(i+1);d=0;}
+    var start=cum; cum+=d;
+    return {nr:i+1,name:(r.name||"").trim()||("Läufer "+(i+1)),distance:d,ok:ok,
+      start:start,lap:Math.floor(start/L+1e-9)+1,pos:mod(start,L),end:mod(cum,L)};
+  });
+  var target=num(state.target); if(!isFinite(target)) target=0;
+  var diff=cum-target, status=Math.abs(diff)<1e-9?"ok":(diff<0?"under":"over");
+  return {L:L,rows:rows,total:cum,target:target,diff:diff,status:status,invalid:invalid};
+}
+function mod(a,L){var m=a-L*Math.floor(a/L+1e-9);return Math.abs(m)<1e-9||Math.abs(m-L)<1e-9?0:m;}
+
+/* ---------- Eingaben ---------- */
+function renderInputs(){
+  $("trackLen").value=state.trackLen; $("startAt").value=startAt(calculate().L); $("startRange").max=calculate().L; $("startRange").value=startAt(calculate().L); $("target").value=state.target; $("count").value=state.runners.length;
+  var html=state.runners.map(function(r,i){
+    return '<div class="runner"><div class="badge" style="background:'+COLORS[i%COLORS.length]+'">L'+(i+1)+'</div>'+
+      '<div class="fields"><label for="n'+i+'">Name</label><input class="in" id="n'+i+'" data-i="'+i+'" data-k="name" type="text" value="'+esc(r.name)+'">'+
+      '<label for="d'+i+'">Teilstrecke</label><div class="unit"><input class="in" id="d'+i+'" data-i="'+i+'" data-k="distance" type="number" inputmode="decimal" min="0" step="any" value="'+esc(r.distance)+'"><em>m</em><input type="range" id="s'+i+'" data-i="'+i+'" data-k="slider" min="50" max="'+sliderMax(r.distance)+'" step="10" value="'+(isFinite(num(r.distance))?num(r.distance):0)+'" style="accent-color:'+COLORS[i%COLORS.length]+'" aria-label="Teilstrecke L'+(i+1)+'"></div></div></div>';
+  }).join("");
+  $("runners").innerHTML=html;
+}
+$("runners").addEventListener("input",function(e){
+  var t=e.target, i=+t.dataset.i, k=t.dataset.k; if(!k) return;
+  if(k==="slider"){state.runners[i].distance=t.value;$("d"+i).value=t.value;}
+  else{state.runners[i][k]=t.value;
+    if(k==="distance"){var sl=$("s"+i),v=num(t.value);if(sl&&isFinite(v)){sl.max=sliderMax(v);sl.value=v;}}}
+  update();
+});
+$("trackLen").addEventListener("input",function(){state.trackLen=this.value; var L0=calculate().L; $("startRange").max=L0; $("startRange").value=startAt(L0);state.runners.forEach(function(r,i){var sl=$("s"+i);if(sl){sl.max=sliderMax(r.distance);sl.value=num(r.distance)||0;}});update();});
+$("startAt").addEventListener("input",function(){var v=num(this.value); if(isFinite(v)){state.startAt=v; $("startRange").value=startAt(calculate().L); update();}});
+$("startRange").addEventListener("input",function(){setStart(num(this.value));});
+$("target").addEventListener("input",function(){state.target=this.value;update();});
+$("count").addEventListener("change",function(){
+  var n=Math.round(num(this.value)); if(!(n>=1)) n=1; if(n>MAX) n=MAX;
+  while(state.runners.length<n) state.runners.push({name:"Läufer "+(state.runners.length+1),distance:0});
+  state.runners.length=n; renderInputs(); update();
+});
+
+/* ---------- Ausgabe ---------- */
+function update(){
+  var c=calculate();
+  store(KEY,state);
+  $("kicker").textContent=fmt(c.L)+"-m-Bahn · "+c.rows.length+" Läufer · "+fmt(c.target)+" m";
+  $("totalVal").textContent=fmt(c.total)+" m";
+  $("total").className="total"+(c.status==="ok"?"":" "+c.status);
+  $("totalSt").textContent=c.status==="ok"?"Ziel erreicht":(c.status==="under"?"Noch "+fmt(-c.diff)+" m bis zum Ziel":fmt(c.diff)+" m zu viel");
+  $("hint").textContent=c.invalid.length?("Bitte gültige Teilstrecke eintragen für: "+c.invalid.map(function(n){return "L"+n;}).join(", ")):"";
+  c.rows.forEach(function(r,i){var el=$("d"+i);if(el)el.classList.toggle("bad",!r.ok);});
+  ["trackLen","count"].forEach(function(id){$(id).classList.toggle("bad",!(num($(id).value)>0));});
+  $("tableSub").textContent="„Bahnposition“ ist die Markierung innerhalb der aktuellen "+fmt(c.L)+"-m-Runde.";
+  $("tbody").innerHTML=c.rows.map(function(r,i){
+    return '<tr><td class="name"><span class="dot" style="background:'+COLORS[i%COLORS.length]+'"></span>L'+r.nr+' · <span class="nm">'+esc(r.name)+'</span></td>'+
+      '<td>'+fmt(r.distance)+' m</td><td>'+fmt(r.start)+' m</td><td>'+r.lap+'</td><td>'+fmt(r.pos)+' m</td><td>'+fmt(r.end)+' m</td></tr>';
+  }).join("");
+  drawTrack(c);
+}
+
+/* ---------- Bahngrafik ---------- */
+var W=900,H=620,CX=450,CY=300,RIN=92,ROUT=150,S=Math.PI*RIN*1.08,X0=CX-S/2,X1=CX+S/2,RM=RIN+9;
+function point(f,r){ // f = Anteil der Runde (0..1), gegen den Uhrzeigersinn ab Startlinie unten links
+  var d=(f%1+1)%1*4, seg=Math.min(3,Math.floor(d)), t=d-seg, th=t*Math.PI;
+  if(seg===0) return {x:X0+t*S,y:CY+r,nx:0,ny:1};
+  if(seg===1) return {x:X1+r*Math.sin(th),y:CY+r*Math.cos(th),nx:Math.sin(th),ny:Math.cos(th)};
+  if(seg===2) return {x:X1-t*S,y:CY-r,nx:0,ny:-1};
+  return {x:X0-r*Math.sin(th),y:CY-r*Math.cos(th),nx:-Math.sin(th),ny:-Math.cos(th)};
+}
+function stadium(r){
+  return "M"+X0+","+(CY+r)+" L"+X1+","+(CY+r)+" A"+r+","+r+" 0 0 0 "+X1+","+(CY-r)+" L"+X0+","+(CY-r)+" A"+r+","+r+" 0 0 0 "+X0+","+(CY+r)+" Z";
+}
+function startAt(L){var v=num(state.startAt);if(!isFinite(v))v=0;return v-L*Math.floor(v/L);}
+function startFrac(L){return startAt(L)/L;}
+function setStart(m,fromInput){
+  var c=calculate(); m=Math.round(m); m=m-c.L*Math.floor(m/c.L); state.startAt=m;
+  if(!fromInput) $("startAt").value=m; $("startRange").value=m; update();
+}
+function fracFromEvent(e){
+  var svg=$("track"), pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
+  var p=pt.matrixTransform(svg.getScreenCTM().inverse()), best=0, bd=1e9, rm=(RIN+ROUT)/2;
+  for(var k=0;k<800;k++){var q=point(k/800,rm), d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y); if(d<bd){bd=d;best=k/800;}}
+  return best;
+}
+var dragging=false;
+$("track").addEventListener("pointerdown",function(e){
+  if(!e.target.closest||!e.target.closest(".sl-handle")) return;
+  dragging=true; e.preventDefault(); try{this.setPointerCapture(e.pointerId);}catch(_){}
+  this.classList.add("dragging");
+});
+$("track").addEventListener("pointermove",function(e){
+  if(!dragging) return; e.preventDefault();
+  var L=calculate().L; setStart(fracFromEvent(e)*L);
+});
+function endDrag(){dragging=false;$("track").classList.remove("dragging");}
+$("track").addEventListener("pointerup",endDrag); $("track").addEventListener("pointercancel",endDrag);
+$("track").addEventListener("touchstart",function(e){if(e.target.closest&&e.target.closest(".sl-handle")) e.preventDefault();},{passive:false});
+$("track").addEventListener("touchmove",function(e){if(dragging) e.preventDefault();},{passive:false});
+function drawTrack(c){
+  var o=[];
+  o.push('<defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1B2232"/></marker>'+
+    '<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity=".22"/></filter></defs>');
+  // Bahn
+  o.push('<path d="'+stadium(ROUT)+'" fill="'+getComputedStyle(document.documentElement).getPropertyValue("--track")+'"/>');
+  for(var k=1;k<6;k++){o.push('<path d="'+stadium(RIN+k*(ROUT-RIN)/6)+'" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/>');}
+  o.push('<path d="'+stadium(ROUT)+'" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2"/>');
+  o.push('<path d="'+stadium(RIN)+'" fill="#fff"/>');
+  // Innenraum mit Spielfeld
+  var fw=S+RIN*0.9, fh=RIN*1.55, fx=CX-fw/2, fy=CY-fh/2;
+  o.push('<rect x="'+fx+'" y="'+fy+'" width="'+fw+'" height="'+fh+'" rx="14" fill="#DCEBC9"/>');
+  var g='stroke="#fff" stroke-width="2" fill="none" stroke-opacity=".95"';
+  o.push('<rect x="'+(fx+8)+'" y="'+(fy+8)+'" width="'+(fw-16)+'" height="'+(fh-16)+'" '+g+'/>');
+  o.push('<line x1="'+CX+'" y1="'+(fy+8)+'" x2="'+CX+'" y2="'+(fy+fh-8)+'" '+g+'/><circle cx="'+CX+'" cy="'+CY+'" r="'+(fh*0.22)+'" '+g+'/>');
+  var bw=fw*0.12, bh=fh*0.55;
+  o.push('<rect x="'+(fx+8)+'" y="'+(CY-bh/2)+'" width="'+bw+'" height="'+bh+'" '+g+'/><rect x="'+(fx+fw-8-bw)+'" y="'+(CY-bh/2)+'" width="'+bw+'" height="'+bh+'" '+g+'/>');
+  // Laufrichtung
+  var ar=RIN-16, a1=point(0.25+0.05,ar), a2=point(0.5-0.05,ar);
+  o.push('<path d="M'+a1.x+','+a1.y+' A'+ar+','+ar+' 0 0 0 '+a2.x+','+a2.y+'" fill="none" stroke="#1B2232" stroke-width="5" marker-end="url(#ah)"/>');
+  var lp=point(0.375,RIN-6);
+  o.push('<text x="'+(lp.x-4)+'" y="'+(lp.y+5)+'" text-anchor="end" font-size="15" font-weight="600" fill="#1B2232" stroke="#fff" stroke-width="4" paint-order="stroke">Laufrichtung</text>');
+  var sf=startFrac(c.L), sp=point(sf,ROUT+30);
+
+  // Badges platzieren (Kollisionen vermeiden)
+  var placed=[{x:sp.x,y:sp.y}], BR=27, items=[];
+  c.rows.forEach(function(r,i){
+    var m=point(sf+r.pos/c.L,RM), best=null;
+    var dists=[ROUT-RM+62,ROUT-RM+122,ROUT-RM+182], angs=[0,24,-24,48,-48,72,-72];
+    outer: for(var a=0;a<dists.length;a++){
+      for(var b=0;b<angs.length;b++){
+        var an=angs[b]*Math.PI/180, nx=m.nx*Math.cos(an)-m.ny*Math.sin(an), ny=m.nx*Math.sin(an)+m.ny*Math.cos(an);
+        var bx=m.x+nx*dists[a], by=m.y+ny*dists[a];
+        if(bx<BR+30||bx>W-BR-30||by<60+BR+4||by>560-BR-24) continue;
+        if(Math.hypot(bx-CX,(by-CY)*1.2)<0) continue;
+        var clash=placed.some(function(p){return Math.hypot(p.x-bx,p.y-by)<BR*2+22;});
+        if(!clash){best={x:bx,y:by};break outer;}
+      }
+    }
+    if(!best){var fb=point(sf+r.pos/c.L,ROUT+60);best={x:Math.min(W-40,Math.max(40,fb.x)),y:Math.min(520,Math.max(95,fb.y))};}
+    placed.push(best); items.push({r:r,i:i,m:m,b:best});
+  });
+  items.forEach(function(it){o.push('<line x1="'+it.m.x+'" y1="'+it.m.y+'" x2="'+it.b.x+'" y2="'+it.b.y+'" stroke="'+COLORS[it.i%COLORS.length]+'" stroke-width="2.5"/>');});
+  items.forEach(function(it){o.push('<circle cx="'+it.m.x+'" cy="'+it.m.y+'" r="7.5" fill="#fff" stroke="'+COLORS[it.i%COLORS.length]+'" stroke-width="3.5"/><circle cx="'+it.m.x+'" cy="'+it.m.y+'" r="10" fill="none" stroke="#1B2232" stroke-width="1.2"/>');});
+  // Start-/Ziellinie (verschiebbar)
+  var li=point(sf,RIN-2), lo=point(sf,ROUT+2), hd=point(sf,ROUT-13);
+  var anch=sp.nx>0.35?"start":(sp.nx<-0.35?"end":"middle"), ty=sp.y+(sp.ny>0.35?12:(sp.ny<-0.35?-2:5));
+  o.push('<g class="sl-handle"><line x1="'+li.x+'" y1="'+li.y+'" x2="'+lo.x+'" y2="'+lo.y+'" stroke="#A23E28" stroke-width="9" stroke-linecap="round"/>'+
+    '<line x1="'+li.x+'" y1="'+li.y+'" x2="'+lo.x+'" y2="'+lo.y+'" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'+
+    '<circle cx="'+hd.x+'" cy="'+hd.y+'" r="14" fill="#1B2232" stroke="#fff" stroke-width="3"/>'+
+    '<path d="M'+(hd.x-6)+','+(hd.y-3)+' h12 M'+(hd.x-6)+','+(hd.y+3)+' h12" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'+
+    '<circle cx="'+hd.x+'" cy="'+hd.y+'" r="34" fill="transparent"/></g>');
+  o.push('<text x="'+sp.x+'" y="'+ty+'" text-anchor="'+anch+'" font-size="14" font-weight="800" fill="#1B2232" stroke="#fff" stroke-width="4" paint-order="stroke">START / ZIEL</text>');
+  items.forEach(function(it){
+    var col=COLORS[it.i%COLORS.length], nm=it.r.name.length>14?it.r.name.slice(0,13)+"…":it.r.name;
+    o.push('<g filter="url(#sh)"><circle cx="'+it.b.x+'" cy="'+it.b.y+'" r="'+(BR+2)+'" fill="#1B2232"/><circle cx="'+it.b.x+'" cy="'+it.b.y+'" r="'+BR+'" fill="'+col+'" stroke="#fff" stroke-width="4"/></g>');
+    o.push('<text x="'+it.b.x+'" y="'+(it.b.y+7.5)+'" text-anchor="middle" font-size="21" font-weight="800" fill="#fff">L'+it.r.nr+'</text>');
+    o.push('<text x="'+it.b.x+'" y="'+(it.b.y+BR+19)+'" text-anchor="middle" font-size="13" font-weight="600" fill="#1B2232" stroke="#fff" stroke-width="4" paint-order="stroke">'+esc(nm)+'</text>');
+  });
+  $("track").innerHTML=o.join("");
+}
+
+/* ---------- Speichern ---------- */
+function saves(){return load(SAVES)||[];}
+function renderSaves(){
+  var list=saves();
+  $("saveList").innerHTML=list.length?list.map(function(s,i){
+    var tot=s.data.runners.reduce(function(a,r){var d=num(r.distance);return a+(isFinite(d)&&d>0?d:0);},0);
+    return '<li><b>'+esc(s.name)+'<small>'+s.data.runners.length+' Läufer · '+fmt(tot)+' m · '+fmt(num(s.data.trackLen))+'-m-Bahn</small></b>'+
+      '<button class="btn small" data-load="'+i+'" type="button">Laden</button><button class="btn small danger" data-del="'+i+'" type="button">Löschen</button></li>';
+  }).join(""):'<li class="empty" style="border:0;background:none;padding:0">Noch keine Aufstellung gespeichert.</li>';
+}
+$("saveBtn").addEventListener("click",function(){
+  var name=$("saveName").value.trim()||("Aufstellung "+new Date().toLocaleDateString("de-DE"));
+  var list=saves(), idx=list.findIndex(function(s){return s.name===name;});
+  var entry={name:name,data:clone(state)};
+  if(idx>=0) list[idx]=entry; else list.push(entry);
+  store(SAVES,list); renderSaves(); $("saveName").value=""; toast("„"+name+"“ gespeichert");
+});
+$("saveList").addEventListener("click",function(e){
+  var t=e.target, list=saves();
+  if(t.dataset.load!==undefined){state=clone(list[+t.dataset.load].data);renderInputs();update();toast("„"+list[+t.dataset.load].name+"“ geladen");window.scrollTo({top:0,behavior:"smooth"});}
+  if(t.dataset.del!==undefined){var s=list[+t.dataset.del];if(confirm("„"+s.name+"“ löschen?")){list.splice(+t.dataset.del,1);store(SAVES,list);renderSaves();}}
+});
+$("exportBtn").addEventListener("click",function(){
+  var blob=new Blob([JSON.stringify({aktuell:state,aufstellungen:saves()},null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="staffel-aufstellungen.json";document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+});
+$("importBtn").addEventListener("click",function(){$("importFile").click();});
+$("importFile").addEventListener("change",function(){
+  var f=this.files[0]; if(!f) return; var rd=new FileReader();
+  rd.onload=function(){try{
+    var d=JSON.parse(rd.result);
+    if(d.aufstellungen){var list=saves();d.aufstellungen.forEach(function(s){var i=list.findIndex(function(x){return x.name===s.name;});if(i>=0)list[i]=s;else list.push(s);});store(SAVES,list);}
+    if(d.aktuell&&d.aktuell.runners){state=d.aktuell;renderInputs();update();}
+    renderSaves(); toast("Import erfolgreich");
+  }catch(e){toast("Datei konnte nicht gelesen werden");}};
+  rd.readAsText(f); this.value="";
+});
+$("resetBtn").addEventListener("click",function(){if(confirm("Aktuelle Eingaben auf das Beispiel zurücksetzen?")){state=clone(DEFAULT);renderInputs();update();}});
+$("printBtn").addEventListener("click",function(){window.print();});
+
+renderInputs(); update(); renderSaves();
+})();
+</script>
+</body>
+</html>
